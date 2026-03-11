@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ParkKA – Smart Parking Karnataka</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Syne:wght@400;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css"/>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<!-- ═══════════ AUTH SCREEN ═══════════ -->
+<div class="screen active" id="authScreen">
+  <div class="hero-3d" id="hero3d">
+    <div class="car-scene">
+      <div class="road-3d">
+        <div class="road-line l1"></div>
+        <div class="road-line l2"></div>
+        <div class="road-line l3"></div>
+      </div>
+      <div class="car-3d" id="car3d">
+        <div class="car-body">
+          <div class="car-top"></div>
+          <div class="car-bottom"></div>
+          <div class="car-window front-w"></div>
+          <div class="car-window rear-w"></div>
+          <div class="wheel w1"></div>
+          <div class="wheel w2"></div>
+          <div class="headlight hl"></div>
+          <div class="headlight hr"></div>
+          <div class="exhaust"></div>
+        </div>
+      </div>
+      <div class="parking-sign">
+        <div class="sign-pole"></div>
+        <div class="sign-board">P</div>
+      </div>
+    </div>
+    <div class="float-chip fc1">📍 MG Road</div>
+    <div class="float-chip fc2">⚡ EV Ready</div>
+    <div class="float-chip fc3">✅ Slot P07</div>
+    <div class="float-chip fc4">₹60/hr</div>
+    <div class="orbit-ring or1"></div>
+    <div class="orbit-ring or2"></div>
+    <div class="orbit-dot od1"></div>
+    <div class="orbit-dot od2"></div>
+    <div class="orbit-dot od3"></div>
+  </div>
+
+  <div class="auth-panel">
+    <div class="auth-brand">
+      <div class="brand-logo">🅿 ParkKA</div>
+      <div class="brand-sub">Karnataka Smart Parking</div>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabSignup" onclick="switchTab('signup')">Sign Up</button>
+      <button class="auth-tab" id="tabLogin" onclick="switchTab('login')">Login</button>
+    </div>
+    <div class="form-panel active" id="signupPanel">
+      <div class="form-group"><label>Full Name</label><input type="text"  id="su_name"    placeholder="Rajesh Kumar"></div>
+      <div class="form-group"><label>Email</label>   <input type="email" id="su_email"   placeholder="rajesh@example.com"></div>
+      <div class="form-group"><label>Mobile</label>  <input type="tel"   id="su_phone"   placeholder="+91 98765 43210"></div>
+      <div class="form-group"><label>Vehicle No.</label><input type="text" id="su_vehicle" placeholder="KA 01 AB 1234"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="su_pass" placeholder="••••••••"></div>
+      <p class="form-error hidden" id="signupError"></p>
+      <button class="btn-primary" onclick="signUp()"><span>CREATE ACCOUNT →</span></button>
+    </div>
+    <div class="form-panel" id="loginPanel">
+      <div class="form-group"><label>Email</label>   <input type="email"    id="li_email" placeholder="rajesh@example.com"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="li_pass"  placeholder="••••••••"></div>
+      <p class="form-error hidden" id="loginError"></p>
+      <button class="btn-primary" style="margin-top:8px" onclick="loginUser()"><span>LOGIN →</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ APP SCREEN ═══════════ -->
+<div class="screen" id="appScreen">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="tlogo">🅿 ParkKA</div>
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-tab="find" onclick="switchAppTab('find')">
+          <span>🗺️</span> Find Parking
+        </button>
+        <button class="nav-tab" data-tab="track" onclick="switchAppTab('track')">
+          <span>🧭</span> Track &amp; Navigate
+        </button>
+        <button class="nav-tab" data-tab="mybookings" onclick="switchAppTab('mybookings')">
+          <span>📋</span> My Bookings
+        </button>
+      </nav>
+    </div>
+    <div class="user-info">
+      <div class="avatar" id="userAvatar">R</div>
+      <span id="userNameDisplay">User</span>
+      <span class="sep">|</span>
+      <span class="logout-btn" onclick="logoutUser()">Logout</span>
+    </div>
+  </div>
+
+  <!-- FIND PARKING TAB -->
+  <div class="app-tab active" id="tab-find">
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="search-box">
+          <div class="search-input-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" placeholder="Search area in Karnataka…" oninput="handleSearch(this.value)" autocomplete="off">
+          </div>
+          <div class="search-results hidden" id="searchResults"></div>
+        </div>
+        <div class="sidebar-content">
+          <div class="sidebar-title">Areas</div>
+          <div id="areaList"><div class="loading">Loading areas…</div></div>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="slots-panel" id="slotsPanel">
+          <div class="panel-header">
+            <div>
+              <h3 id="slotsPanelTitle">Parking Slots</h3>
+              <div id="slotsPanelMeta" class="panel-meta"></div>
+            </div>
+            <button class="panel-close" onclick="closeSlotsPanel()">✕</button>
+          </div>
+          <div class="panel-body">
+            <div class="slots-legend">
+              <span class="badge green">● Available</span>
+              <span class="badge red">● Booked</span>
+              <span class="badge purple">⚡ EV</span>
+            </div>
+            <div class="slots-grid" id="slotsGrid"><div class="loading">Select an area…</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRACK & NAVIGATE TAB -->
+  <div class="app-tab" id="tab-track">
+    <div class="track-layout">
+      <div class="track-sidebar">
+        <div class="track-header">
+          <div class="track-title">🧭 Navigate to Parking</div>
+          <div class="track-sub">Get directions to your booked slot</div>
+        </div>
+        <div class="track-form">
+          <div class="form-group">
+            <label>Your Current Location</label>
+            <div class="loc-input-wrap">
+              <input type="text" id="userLocInput" placeholder="e.g. Whitefield, Bangalore" oninput="debounceLocSearch(this.value)">
+              <button class="gps-btn" onclick="getGPSLocation()" title="Use GPS">📍</button>
+            </div>
+            <div class="loc-suggestions hidden" id="locSuggestions"></div>
+          </div>
+          <div class="form-group">
+            <label>Destination (Booked Parking)</label>
+            <select id="destSelect" onchange="onDestChange()">
+              <option value="">— Select booked area —</option>
+            </select>
+          </div>
+          <button class="btn-route" id="routeBtn" onclick="drawRoute()">
+            🗺️ SHOW ROUTE
+          </button>
+        </div>
+
+        <div class="route-info hidden" id="routeInfo">
+          <div class="route-stat-row">
+            <div class="route-stat">
+              <div class="rs-icon">📏</div>
+              <div class="rs-val" id="routeDist">—</div>
+              <div class="rs-label">Distance</div>
+            </div>
+            <div class="route-stat">
+              <div class="rs-icon">⏱️</div>
+              <div class="rs-val" id="routeTime">—</div>
+              <div class="rs-label">Est. Time</div>
+            </div>
+            <div class="route-stat">
+              <div class="rs-icon">🏁</div>
+              <div class="rs-val" id="routeDest">—</div>
+              <div class="rs-label">Destination</div>
+            </div>
+          </div>
+          <div class="turn-list" id="turnList"></div>
+          <button class="btn-clear-route" onclick="clearRoute()">✕ Clear Route</button>
+        </div>
+
+        <div class="track-bookings">
+          <div class="tb-title">⚡ Quick Navigate</div>
+          <div id="trackBookingsList"><div class="loading">No bookings yet…</div></div>
+        </div>
+      </div>
+      <div class="track-map-wrap">
+        <div id="trackMap"></div>
+        <div class="route-loading hidden" id="routeLoading">
+          <div class="route-spinner"></div>
+          <span>Calculating route…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MY BOOKINGS TAB -->
+  <div class="app-tab" id="tab-mybookings">
+    <div class="bookings-page">
+      <div class="bp-header">
+        <div class="bp-title">📋 My Bookings</div>
+        <button class="btn-refresh" onclick="loadMyBookings()">↻ Refresh</button>
+      </div>
+      <div id="myBookingsList" class="bookings-grid">
+        <div class="loading">No bookings yet…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay hidden" id="modalOverlay">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Book Slot</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+<script src="/static/js/animations.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
